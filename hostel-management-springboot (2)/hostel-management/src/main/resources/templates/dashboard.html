@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Hostel Management System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar" class="sidebar"></div>
+<div class="main">
+    <div class="page-header">
+        <div>
+            <div class="page-title">Dashboard</div>
+            <div class="page-subtitle">Hostel Management Overview</div>
+        </div>
+    </div>
+
+    <div class="stats-grid" id="statsGrid">
+        <div class="stat-card"><div class="stat-icon blue">👨‍🎓</div><div><div class="stat-val" id="sTotal">-</div><div class="stat-label">Total Students</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">🏠</div><div><div class="stat-val" id="rAvail">-</div><div class="stat-label">Available Rooms</div></div></div>
+        <div class="stat-card"><div class="stat-icon orange">🔑</div><div><div class="stat-val" id="aActive">-</div><div class="stat-label">Active Allocations</div></div></div>
+        <div class="stat-card"><div class="stat-icon red">💰</div><div><div class="stat-val" id="fPending">-</div><div class="stat-label">Pending Fees (₹)</div></div></div>
+        <div class="stat-card"><div class="stat-icon purple">⏳</div><div><div class="stat-val" id="wCount">-</div><div class="stat-label">Waiting List</div></div></div>
+        <div class="stat-card"><div class="stat-icon blue">📊</div><div><div class="stat-val" id="occRate">-</div><div class="stat-label">Occupancy Rate</div></div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div class="card">
+            <div class="card-header">🏠 Room Status</div>
+            <div class="card-body" id="roomStatus">Loading...</div>
+        </div>
+        <div class="card">
+            <div class="card-header">💰 Financial Summary</div>
+            <div class="card-body" id="financialSummary">Loading...</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">🏢 Department Distribution</div>
+        <div class="card-body" id="deptDistrib">Loading...</div>
+    </div>
+</div>
+<script src="/js/app.js"></script>
+<script>
+    renderSidebar('/dashboard');
+
+    async function loadDashboard() {
+        try {
+            const [stats, fin, rooms, allocs] = await Promise.all([
+                apiGet('/api/reports/statistics'),
+                apiGet('/api/reports/financial'),
+                apiGet('/api/rooms/stats'),
+                apiGet('/api/allocations/stats')
+            ]);
+
+            document.getElementById('sTotal').textContent  = fmt(stats.totalStudents);
+            document.getElementById('rAvail').textContent  = fmt(stats.availableRooms);
+            document.getElementById('aActive').textContent = fmt(stats.activeAllocations);
+            document.getElementById('fPending').textContent= fmt(allocs.totalPending);
+            document.getElementById('wCount').textContent  = fmt(stats.waitingListSize);
+            document.getElementById('occRate').textContent = stats.occupancyRate;
+
+            document.getElementById('roomStatus').innerHTML = `
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div style="text-align:center;padding:16px;background:#e8f8f0;border-radius:10px;">
+                        <div style="font-size:28px;font-weight:700;color:#27ae60;">${rooms.available}</div>
+                        <div style="font-size:12px;color:#666;">Available</div>
+                    </div>
+                    <div style="text-align:center;padding:16px;background:#fdecea;border-radius:10px;">
+                        <div style="font-size:28px;font-weight:700;color:#e74c3c;">${rooms.full}</div>
+                        <div style="font-size:12px;color:#666;">Full</div>
+                    </div>
+                    <div style="text-align:center;padding:16px;background:#fef9e7;border-radius:10px;">
+                        <div style="font-size:28px;font-weight:700;color:#f39c12;">${rooms.maintenance}</div>
+                        <div style="font-size:12px;color:#666;">Maintenance</div>
+                    </div>
+                    <div style="text-align:center;padding:16px;background:#e8f4fd;border-radius:10px;">
+                        <div style="font-size:28px;font-weight:700;color:#3498db;">${rooms.total}</div>
+                        <div style="font-size:12px;color:#666;">Total</div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('financialSummary').innerHTML = `
+                <div style="display:flex;flex-direction:column;gap:12px;">
+                    <div style="display:flex;justify-content:space-between;padding:12px;background:#e8f8f0;border-radius:8px;">
+                        <span style="color:#666;">Total Collected</span>
+                        <strong style="color:#27ae60;">${fmtRs(fin.totalCollected)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:12px;background:#fdecea;border-radius:8px;">
+                        <span style="color:#666;">Total Pending</span>
+                        <strong style="color:#e74c3c;">${fmtRs(fin.totalPending)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:12px;background:#e8f4fd;border-radius:8px;">
+                        <span style="color:#666;">Projected Monthly</span>
+                        <strong style="color:#3498db;">${fmtRs(fin.projectedMonthly)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:12px;background:#f4ecfd;border-radius:8px;">
+                        <span style="color:#666;">Projected Yearly</span>
+                        <strong style="color:#8e44ad;">${fmtRs(fin.projectedYearly)}</strong>
+                    </div>
+                </div>
+            `;
+
+            const depts = await apiGet('/api/reports/departments');
+            let deptHtml = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;">';
+            for (const [dept, data] of Object.entries(depts)) {
+                deptHtml += `
+                    <div style="padding:14px;background:#f8fafd;border-radius:10px;border:1px solid #e0e6ed;">
+                        <div style="font-weight:600;font-size:13px;margin-bottom:4px;">${dept}</div>
+                        <div style="font-size:24px;font-weight:700;color:#1e3c72;">${data.count}</div>
+                        <div style="font-size:11px;color:#999;">students</div>
+                    </div>`;
+            }
+            deptHtml += '</div>';
+            if (Object.keys(depts).length === 0) deptHtml = '<p style="color:#999">No students registered yet.</p>';
+            document.getElementById('deptDistrib').innerHTML = deptHtml;
+
+        } catch (e) {
+            console.error(e);
+        }
+    }
+    loadDashboard();
+</script>
+</body>
+</html>

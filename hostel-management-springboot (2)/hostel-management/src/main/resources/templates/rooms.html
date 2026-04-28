@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rooms - Hostel Management System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar" class="sidebar"></div>
+<div class="main">
+    <div class="page-header">
+        <div>
+            <div class="page-title">🏠 Room Management</div>
+            <div class="page-subtitle">View and manage all hostel rooms</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <select id="filterBlock" class="btn btn-secondary" onchange="applyFilter()" style="padding:8px 12px;border-radius:8px;border:2px solid #e0e6ed;">
+                <option value="">All Blocks</option>
+                <option value="A">Block A</option>
+                <option value="B">Block B</option>
+            </select>
+            <select id="filterStatus" class="btn btn-secondary" onchange="applyFilter()" style="padding:8px 12px;border-radius:8px;border:2px solid #e0e6ed;">
+                <option value="">All Status</option>
+                <option value="Available">Available</option>
+                <option value="Full">Full</option>
+                <option value="Maintenance">Maintenance</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);">
+        <div class="stat-card"><div class="stat-icon blue">🏠</div><div><div class="stat-val" id="rTotal">-</div><div class="stat-label">Total Rooms</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-val" id="rAvail">-</div><div class="stat-label">Available</div></div></div>
+        <div class="stat-card"><div class="stat-icon red">❌</div><div><div class="stat-val" id="rFull">-</div><div class="stat-label">Full</div></div></div>
+        <div class="stat-card"><div class="stat-icon orange">🔧</div><div><div class="stat-val" id="rMaint">-</div><div class="stat-label">Maintenance</div></div></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">All Rooms</div>
+        <div class="card-body">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Room No</th><th>Block</th><th>Floor</th><th>Type</th>
+                            <th>Capacity</th><th>Occupancy</th><th>AC</th>
+                            <th>Monthly Rent</th><th>Status</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="roomBody">
+                        <tr><td colspan="10" style="text-align:center;color:#999;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Update Status Modal -->
+<div class="modal-overlay" id="statusModal">
+    <div class="modal" style="width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Update Room Status</div>
+            <button class="modal-close" onclick="closeModal('statusModal')">✕</button>
+        </div>
+        <div style="margin-bottom:16px;">
+            <p style="font-size:13px;color:#666;">Room: <strong id="sm_room"></strong></p>
+        </div>
+        <div class="form-group">
+            <label>New Status</label>
+            <select id="sm_status">
+                <option value="Available">Available</option>
+                <option value="Full">Full</option>
+                <option value="Maintenance">Maintenance</option>
+            </select>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('statusModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="updateStatus()">Update</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    renderSidebar('/rooms');
+    let allRooms = [], selectedRoom = null;
+
+    async function loadRooms() {
+        try {
+            const [rooms, stats] = await Promise.all([
+                apiGet('/api/rooms'),
+                apiGet('/api/rooms/stats')
+            ]);
+            allRooms = rooms;
+            document.getElementById('rTotal').textContent = stats.total;
+            document.getElementById('rAvail').textContent = stats.available;
+            document.getElementById('rFull').textContent  = stats.full;
+            document.getElementById('rMaint').textContent = stats.maintenance;
+            applyFilter();
+        } catch (e) { toast('Failed to load rooms', 'error'); }
+    }
+
+    function applyFilter() {
+        const block  = document.getElementById('filterBlock').value;
+        const status = document.getElementById('filterStatus').value;
+        let rooms = allRooms;
+        if (block)  rooms = rooms.filter(r => r.blockName === block);
+        if (status) rooms = rooms.filter(r => r.status === status);
+        renderRooms(rooms);
+    }
+
+    function statusBadge(s) {
+        const map = { Available: 'badge-success', Full: 'badge-danger', Maintenance: 'badge-warning' };
+        return `<span class="badge ${map[s] || 'badge-secondary'}">${s}</span>`;
+    }
+
+    function renderRooms(rooms) {
+        const tbody = document.getElementById('roomBody');
+        if (!rooms.length) {
+            tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#999;">No rooms found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rooms.map(r => `
+            <tr>
+                <td><strong>${r.roomNumber}</strong></td>
+                <td><span class="badge badge-info">Block ${r.blockName}</span></td>
+                <td>Floor ${r.floorNumber}</td>
+                <td>${r.roomType}</td>
+                <td>${r.totalCapacity}</td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <div style="flex:1;height:6px;background:#eee;border-radius:3px;min-width:60px;">
+                            <div style="height:6px;background:#27ae60;border-radius:3px;width:${(r.currentOccupancy/r.totalCapacity)*100}%"></div>
+                        </div>
+                        ${r.currentOccupancy}/${r.totalCapacity}
+                    </div>
+                </td>
+                <td>${r.aCAvailable ? '✅' : '❌'}</td>
+                <td>₹${fmt(r.monthlyRent)}</td>
+                <td>${statusBadge(r.status)}</td>
+                <td><button class="btn btn-warning btn-sm" onclick="openStatusModal(${r.roomNumber}, '${r.status}')">✏️ Status</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function openStatusModal(roomNumber, currentStatus) {
+        selectedRoom = roomNumber;
+        document.getElementById('sm_room').textContent = roomNumber;
+        document.getElementById('sm_status').value = currentStatus;
+        openModal('statusModal');
+    }
+
+    async function updateStatus() {
+        try {
+            await apiPut(`/api/rooms/${selectedRoom}/status`, { status: document.getElementById('sm_status').value });
+            toast('Room status updated!');
+            closeModal('statusModal');
+            loadRooms();
+        } catch (e) { toast(e.message || 'Failed to update', 'error'); }
+    }
+
+    loadRooms();
+</script>
+</body>
+</html>

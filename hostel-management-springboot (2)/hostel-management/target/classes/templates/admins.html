@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Management - Hostel Management System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar" class="sidebar"></div>
+<div class="main">
+    <div class="page-header">
+        <div>
+            <div class="page-title">👤 Admin Management</div>
+            <div class="page-subtitle">Manage admin accounts (Super Admin only)</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button class="btn btn-primary" onclick="openAddModal()">+ Add Admin</button>
+            <button class="btn btn-secondary" onclick="openModal('myProfileModal')">👤 My Profile</button>
+            <button class="btn btn-warning" onclick="openModal('changePassModal')">🔑 Change Password</button>
+        </div>
+    </div>
+
+    <div id="accessDenied" style="display:none;" class="card">
+        <div class="card-body" style="text-align:center;padding:40px;">
+            <div style="font-size:48px;margin-bottom:12px;">⚠️</div>
+            <div style="font-size:18px;font-weight:600;color:#e74c3c;">Access Denied</div>
+            <div style="color:#666;margin-top:8px;">Only Super Admin can manage admin accounts.</div>
+        </div>
+    </div>
+
+    <div class="card" id="adminTable">
+        <div class="card-header">All Admins <span class="badge badge-info" id="adminCount">0</span></div>
+        <div class="card-body">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Username</th><th>Full Name</th><th>Role</th><th>Department</th><th>Phone</th><th>Status</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="adminBody">
+                        <tr><td colspan="8" style="text-align:center;color:#999;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Admin Modal -->
+<div class="modal-overlay" id="addAdminModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title">Add New Admin</div>
+            <button class="modal-close" onclick="closeModal('addAdminModal')">✕</button>
+        </div>
+        <div class="form-grid">
+            <div class="form-group"><label>Username *</label><input id="a_username" placeholder="username"></div>
+            <div class="form-group"><label>Password *</label><input type="password" id="a_password" placeholder="password"></div>
+            <div class="form-group"><label>Full Name *</label><input id="a_fullname" placeholder="Full Name"></div>
+            <div class="form-group"><label>Email *</label><input type="email" id="a_email" placeholder="email@hostel.com"></div>
+            <div class="form-group"><label>Phone</label><input id="a_phone" placeholder="Phone Number"></div>
+            <div class="form-group"><label>Role *</label>
+                <select id="a_role">
+                    <option value="Super Admin">Super Admin</option>
+                    <option value="Warden" selected>Warden</option>
+                    <option value="Staff">Staff</option>
+                </select>
+            </div>
+            <div class="form-group full"><label>Department</label><input id="a_dept" placeholder="Department"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('addAdminModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="addAdmin()">Add Admin</button>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Admin Modal -->
+<div class="modal-overlay" id="editAdminModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title">Update Admin</div>
+            <button class="modal-close" onclick="closeModal('editAdminModal')">✕</button>
+        </div>
+        <div class="form-grid">
+            <div class="form-group"><label>Admin ID</label><input id="ea_id" disabled></div>
+            <div class="form-group"><label>Username</label><input id="ea_username" disabled></div>
+            <div class="form-group"><label>New Email</label><input id="ea_email" placeholder="Leave blank to keep"></div>
+            <div class="form-group"><label>New Phone</label><input id="ea_phone" placeholder="Leave blank to keep"></div>
+            <div class="form-group"><label>New Role</label>
+                <select id="ea_role">
+                    <option value="">Keep current</option>
+                    <option value="Super Admin">Super Admin</option>
+                    <option value="Warden">Warden</option>
+                    <option value="Staff">Staff</option>
+                </select>
+            </div>
+            <div class="form-group"><label>New Department</label><input id="ea_dept" placeholder="Leave blank to keep"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('editAdminModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="updateAdmin()">Update</button>
+        </div>
+    </div>
+</div>
+
+<!-- Force Change Password Modal -->
+<div class="modal-overlay" id="forcePassModal">
+    <div class="modal" style="width:380px;">
+        <div class="modal-header">
+            <div class="modal-title">Change Admin Password</div>
+            <button class="modal-close" onclick="closeModal('forcePassModal')">✕</button>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+            <label>Admin Username</label>
+            <input id="fp_username" disabled>
+        </div>
+        <div class="form-group">
+            <label>New Password</label>
+            <input type="password" id="fp_newpass" placeholder="New password">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('forcePassModal')">Cancel</button>
+            <button class="btn btn-danger" onclick="forceChangePass()">Change Password</button>
+        </div>
+    </div>
+</div>
+
+<!-- My Profile Modal -->
+<div class="modal-overlay" id="myProfileModal">
+    <div class="modal" style="width:400px;">
+        <div class="modal-header">
+            <div class="modal-title">My Profile</div>
+            <button class="modal-close" onclick="closeModal('myProfileModal')">✕</button>
+        </div>
+        <div id="myProfileBody" style="display:flex;flex-direction:column;gap:10px;"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('myProfileModal')">Close</button></div>
+    </div>
+</div>
+
+<!-- Change My Password Modal -->
+<div class="modal-overlay" id="changePassModal">
+    <div class="modal" style="width:380px;">
+        <div class="modal-header">
+            <div class="modal-title">Change My Password</div>
+            <button class="modal-close" onclick="closeModal('changePassModal')">✕</button>
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+            <label>Current Password</label>
+            <input type="password" id="cp_old" placeholder="Current password">
+        </div>
+        <div class="form-group" style="margin-bottom:12px;">
+            <label>New Password</label>
+            <input type="password" id="cp_new" placeholder="New password">
+        </div>
+        <div class="form-group">
+            <label>Confirm New Password</label>
+            <input type="password" id="cp_confirm" placeholder="Confirm new password">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('changePassModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="changeMyPass()">Change Password</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    renderSidebar('/admins');
+    const currentAdmin = getAdmin();
+    let allAdmins = [];
+    let editingAdminId = null;
+
+    // Access check (same as original: only Super Admin can manage admins)
+    if (!currentAdmin || currentAdmin.role !== 'Super Admin') {
+        document.getElementById('accessDenied').style.display = 'block';
+        document.getElementById('adminTable').style.display = 'none';
+    }
+
+    // My profile modal
+    document.getElementById('myProfileModal').addEventListener('click', function(e) {
+        if (e.target !== this) return;
+    });
+
+    function openMyProfile() {
+        const a = currentAdmin;
+        const rows = [
+            ['Admin ID',   a.adminId],
+            ['Username',   a.username],
+            ['Full Name',  a.fullName],
+            ['Email',      a.email],
+            ['Phone',      a.phoneNumber],
+            ['Role',       a.role],
+            ['Department', a.department],
+            ['Created On', a.dateCreated],
+            ['Status',     a.active ? 'Active' : 'Inactive'],
+        ];
+        document.getElementById('myProfileBody').innerHTML = rows.map(([k,v]) => `
+            <div style="display:flex;justify-content:space-between;padding:10px 14px;background:#f8fafd;border-radius:8px;">
+                <span style="color:#666;font-size:13px;">${k}</span>
+                <strong style="font-size:13px;">${v}</strong>
+            </div>`).join('');
+    }
+
+    document.querySelector('[onclick="openModal(\'myProfileModal\')"]').addEventListener('click', openMyProfile);
+
+    async function loadAdmins() {
+        try {
+            allAdmins = await apiGet('/api/admins');
+            document.getElementById('adminCount').textContent = allAdmins.length;
+            document.getElementById('adminBody').innerHTML = allAdmins.map(a => `
+                <tr>
+                    <td>#${a.adminId}</td>
+                    <td><strong>${a.username}</strong></td>
+                    <td>${a.fullName}</td>
+                    <td><span class="badge badge-info">${a.role}</span></td>
+                    <td>${a.department || '-'}</td>
+                    <td>${a.phoneNumber || '-'}</td>
+                    <td><span class="badge ${a.active ? 'badge-success' : 'badge-danger'}">${a.active ? 'Active' : 'Inactive'}</span></td>
+                    <td style="display:flex;gap:4px;flex-wrap:wrap;">
+                        <button class="btn btn-warning btn-sm" onclick="editAdmin(${a.adminId})">✏️</button>
+                        <button class="btn btn-secondary btn-sm" onclick="openForcePass('${a.username}')">🔑</button>
+                        <button class="btn ${a.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleStatus(${a.adminId})">
+                            ${a.active ? '🔴' : '🟢'}
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteAdmin(${a.adminId}, '${a.username}')">🗑️</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) { toast('Failed to load admins', 'error'); }
+    }
+
+    function openAddModal() {
+        if (currentAdmin.role !== 'Super Admin') { toast('Access denied', 'error'); return; }
+        openModal('addAdminModal');
+    }
+
+    async function addAdmin() {
+        const body = {
+            username:    document.getElementById('a_username').value,
+            password:    document.getElementById('a_password').value,
+            fullName:    document.getElementById('a_fullname').value,
+            email:       document.getElementById('a_email').value,
+            phoneNumber: document.getElementById('a_phone').value,
+            role:        document.getElementById('a_role').value,
+            department:  document.getElementById('a_dept').value,
+        };
+        if (!body.username || !body.password || !body.fullName) {
+            toast('Username, password and full name are required', 'error'); return;
+        }
+        try {
+            await apiPost('/api/admins', body);
+            toast('Admin added successfully!');
+            closeModal('addAdminModal');
+            loadAdmins();
+        } catch (e) { toast(e.message || 'Failed to add admin', 'error'); }
+    }
+
+    function editAdmin(id) {
+        const a = allAdmins.find(x => x.adminId === id);
+        if (!a) return;
+        editingAdminId = id;
+        document.getElementById('ea_id').value       = a.adminId;
+        document.getElementById('ea_username').value = a.username;
+        document.getElementById('ea_email').value    = '';
+        document.getElementById('ea_phone').value    = '';
+        document.getElementById('ea_role').value     = '';
+        document.getElementById('ea_dept').value     = '';
+        openModal('editAdminModal');
+    }
+
+    async function updateAdmin() {
+        const body = {
+            email:       document.getElementById('ea_email').value,
+            phoneNumber: document.getElementById('ea_phone').value,
+            role:        document.getElementById('ea_role').value,
+            department:  document.getElementById('ea_dept').value,
+        };
+        try {
+            await apiPut(`/api/admins/${editingAdminId}`, body);
+            toast('Admin updated successfully!');
+            closeModal('editAdminModal');
+            loadAdmins();
+        } catch (e) { toast(e.message || 'Update failed', 'error'); }
+    }
+
+    function openForcePass(username) {
+        document.getElementById('fp_username').value = username;
+        document.getElementById('fp_newpass').value  = '';
+        openModal('forcePassModal');
+    }
+
+    async function forceChangePass() {
+        const username = document.getElementById('fp_username').value;
+        const newPassword = document.getElementById('fp_newpass').value;
+        if (!newPassword) { toast('Enter a new password', 'error'); return; }
+        try {
+            await apiPut('/api/admins/force-password', { username, newPassword });
+            toast('Password changed for ' + username);
+            closeModal('forcePassModal');
+        } catch (e) { toast(e.message || 'Failed', 'error'); }
+    }
+
+    async function toggleStatus(id) {
+        if (id === currentAdmin.adminId) { toast('Cannot deactivate your own account', 'error'); return; }
+        try {
+            await apiPut(`/api/admins/${id}/toggle?currentAdminId=${currentAdmin.adminId}`, {});
+            toast('Admin status toggled!');
+            loadAdmins();
+        } catch (e) { toast(e.message || 'Failed', 'error'); }
+    }
+
+    async function deleteAdmin(id, username) {
+        if (id === currentAdmin.adminId) { toast('Cannot delete your own account', 'error'); return; }
+        if (!confirm(`Delete admin "${username}"?`)) return;
+        try {
+            await apiDelete(`/api/admins/${id}?currentAdminId=${currentAdmin.adminId}`);
+            toast('Admin deleted!');
+            loadAdmins();
+        } catch (e) { toast(e.message || 'Failed', 'error'); }
+    }
+
+    async function changeMyPass() {
+        const oldP = document.getElementById('cp_old').value;
+        const newP = document.getElementById('cp_new').value;
+        const con  = document.getElementById('cp_confirm').value;
+        if (!oldP || !newP) { toast('All fields required', 'error'); return; }
+        if (newP !== con)   { toast('Passwords do not match', 'error'); return; }
+        try {
+            await apiPut(`/api/admins/${currentAdmin.adminId}/change-password`, { oldPassword: oldP, newPassword: newP });
+            toast('Password changed successfully!');
+            closeModal('changePassModal');
+            // Update session
+            currentAdmin.password = newP;
+            sessionStorage.setItem('admin', JSON.stringify(currentAdmin));
+        } catch (e) { toast(e.message || 'Failed', 'error'); }
+    }
+
+    if (currentAdmin && currentAdmin.role === 'Super Admin') loadAdmins();
+</script>
+</body>
+</html>

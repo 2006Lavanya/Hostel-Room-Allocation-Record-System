@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hostel Management System - Login</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-container {
+            background: #fff;
+            border-radius: 16px;
+            padding: 48px 40px;
+            width: 380px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .logo { text-align: center; margin-bottom: 32px; }
+        .logo h1 { font-size: 22px; color: #1e3c72; font-weight: 700; }
+        .logo p  { color: #666; font-size: 13px; margin-top: 4px; }
+        .logo-icon {
+            width: 64px; height: 64px; background: linear-gradient(135deg,#1e3c72,#2a5298);
+            border-radius: 16px; margin: 0 auto 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; color: #fff;
+        }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #444; }
+        input {
+            width: 100%; padding: 12px 14px;
+            border: 2px solid #e0e0e0; border-radius: 8px;
+            font-size: 14px; transition: border-color 0.2s;
+            outline: none;
+        }
+        input:focus { border-color: #2a5298; }
+        .btn-login {
+            width: 100%; padding: 13px;
+            background: linear-gradient(135deg,#1e3c72,#2a5298);
+            color: #fff; border: none; border-radius: 8px;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn-login:hover { opacity: 0.9; }
+        .error-msg {
+            background: #ffeaea; border: 1px solid #f5c6c6;
+            color: #c0392b; padding: 10px 14px; border-radius: 8px;
+            font-size: 13px; margin-bottom: 16px; display: none;
+        }
+        .attempts-left { font-size: 12px; color: #e74c3c; text-align: center; margin-top: 8px; }
+        .default-hint {
+            text-align: center; margin-top: 20px;
+            font-size: 12px; color: #999;
+        }
+    </style>
+</head>
+<body>
+<div class="login-container">
+    <div class="logo">
+        <div class="logo-icon">🏠</div>
+        <h1>Hostel Management System</h1>
+        <p>Admin Login Portal</p>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="username" placeholder="Enter username" autocomplete="username">
+    </div>
+    <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Enter password" autocomplete="current-password">
+    </div>
+
+    <button class="btn-login" onclick="doLogin()">Login</button>
+    <div class="attempts-left" id="attemptsLeft"></div>
+    <div class="default-hint">Default: admin / admin123</div>
+</div>
+
+<script>
+    let attempts = 0;
+    const MAX_ATTEMPTS = 3;
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Enter') doLogin();
+    });
+
+    async function doLogin() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value.trim();
+        const errorMsg = document.getElementById('errorMsg');
+        errorMsg.style.display = 'none';
+
+        if (!username || !password) {
+            showError('Please enter username and password.');
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/admins/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            if (res.ok) {
+                const admin = await res.json();
+                sessionStorage.setItem('admin', JSON.stringify(admin));
+                window.location.href = '/dashboard';
+            } else {
+                attempts++;
+                const left = MAX_ATTEMPTS - attempts;
+                if (left <= 0) {
+                    showError('Too many failed attempts. Please refresh the page.');
+                    document.querySelector('.btn-login').disabled = true;
+                } else {
+                    showError(`Invalid credentials or inactive account. Attempts left: ${left}`);
+                    document.getElementById('attemptsLeft').textContent = `${left} attempt(s) remaining`;
+                }
+            }
+        } catch (err) {
+            showError('Server error. Please try again.');
+        }
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorMsg');
+        el.textContent = msg;
+        el.style.display = 'block';
+    }
+</script>
+</body>
+</html>

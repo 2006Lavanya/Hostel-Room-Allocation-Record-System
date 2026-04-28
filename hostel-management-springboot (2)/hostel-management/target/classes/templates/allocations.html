@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Allocations - Hostel Management System</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="sidebar" class="sidebar"></div>
+<div class="main">
+    <div class="page-header">
+        <div>
+            <div class="page-title">🔑 Room Allocation</div>
+            <div class="page-subtitle">Allocate and vacate hostel rooms</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button class="btn btn-primary" onclick="openModal('allocModal')">+ Allocate Room</button>
+            <button class="btn btn-danger" onclick="openModal('vacateModal')">🚪 Vacate Room</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            Active Allocations
+            <span class="badge badge-success" id="activeCount">0</span>
+        </div>
+        <div class="card-body">
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Alloc ID</th><th>Student ID</th><th>Student Name</th>
+                            <th>Room No</th><th>Academic Year</th><th>Semester</th>
+                            <th>Fees Paid</th><th>Alloc Date</th><th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="allocBody">
+                        <tr><td colspan="9" style="text-align:center;color:#999;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">📋 Student Allocation History</div>
+        <div class="card-body">
+            <div class="search-bar">
+                <input type="number" id="histStudentId" placeholder="Enter Student ID...">
+                <button class="btn btn-primary" onclick="loadHistory()">View History</button>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th>Alloc ID</th><th>Room</th><th>Status</th><th>Academic Year</th><th>Alloc Date</th><th>Vacate Date</th></tr>
+                    </thead>
+                    <tbody id="histBody"><tr><td colspan="6" style="text-align:center;color:#999;">Enter a student ID above.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Allocate Room Modal -->
+<div class="modal-overlay" id="allocModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title">Allocate Room</div>
+            <button class="modal-close" onclick="closeModal('allocModal')">✕</button>
+        </div>
+        <div class="form-grid">
+            <div class="form-group"><label>Student ID *</label><input type="number" id="al_studentId" placeholder="Enter student ID"></div>
+            <div class="form-group"><label>Room Number *</label>
+                <select id="al_room"><option value="">Select available room...</option></select>
+            </div>
+            <div class="form-group"><label>Academic Year *</label><input id="al_year" placeholder="e.g. 2024-2025"></div>
+            <div class="form-group"><label>Semester *</label>
+                <select id="al_sem"><option value="Odd">Odd</option><option value="Even">Even</option></select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('allocModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="allocateRoom()">Allocate</button>
+        </div>
+    </div>
+</div>
+
+<!-- Vacate Modal -->
+<div class="modal-overlay" id="vacateModal">
+    <div class="modal" style="width:360px;">
+        <div class="modal-header">
+            <div class="modal-title">Vacate Room</div>
+            <button class="modal-close" onclick="closeModal('vacateModal')">✕</button>
+        </div>
+        <div class="form-group">
+            <label>Student ID</label>
+            <input type="number" id="vac_studentId" placeholder="Enter student ID to vacate">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('vacateModal')">Cancel</button>
+            <button class="btn btn-danger" onclick="vacateRoom()">Vacate Room</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/app.js"></script>
+<script>
+    renderSidebar('/allocations');
+
+    async function loadAllocations() {
+        try {
+            const allocations = await apiGet('/api/allocations/active');
+            document.getElementById('activeCount').textContent = allocations.length;
+            if (!allocations.length) {
+                document.getElementById('allocBody').innerHTML =
+                    '<tr><td colspan="9" style="text-align:center;color:#999;">No active allocations.</td></tr>';
+                return;
+            }
+            // load student names in parallel
+            const studentIds = [...new Set(allocations.map(a => a.studentId))];
+            const studentMap = {};
+            await Promise.all(studentIds.map(async id => {
+                try { const s = await apiGet(`/api/students/${id}`); studentMap[id] = s.name; } catch(e) {}
+            }));
+
+            document.getElementById('allocBody').innerHTML = allocations.map(a => `
+                <tr>
+                    <td>#${a.allocationId}</td>
+                    <td>#${a.studentId}</td>
+                    <td>${studentMap[a.studentId] || 'Unknown'}</td>
+                    <td><strong>${a.roomNumber}</strong></td>
+                    <td>${a.academicYear}</td>
+                    <td>${a.semester}</td>
+                    <td>₹${fmt(a.feesPaid)}</td>
+                    <td>${a.allocationDate}</td>
+                    <td><span class="badge badge-success">${a.allocationStatus}</span></td>
+                </tr>
+            `).join('');
+        } catch (e) { toast('Failed to load allocations', 'error'); }
+    }
+
+    async function loadAvailableRooms() {
+        const sel = document.getElementById('al_room');
+        try {
+            const rooms = await apiGet('/api/rooms/available');
+            sel.innerHTML = '<option value="">Select available room...</option>' +
+                rooms.map(r => `<option value="${r.roomNumber}">
+                    Room ${r.roomNumber} | Block ${r.blockName} | ${r.roomType} | ₹${r.monthlyRent}/mo | Vacancy: ${r.totalCapacity - r.currentOccupancy}
+                </option>`).join('');
+        } catch(e) {}
+    }
+
+    document.getElementById('allocModal').addEventListener('click', function(e) {
+        if (e.target === this) return;
+    });
+
+    // Load rooms when modal opens
+    document.querySelector('[onclick="openModal(\'allocModal\')"]').addEventListener('click', loadAvailableRooms);
+
+    async function allocateRoom() {
+        const studentId  = document.getElementById('al_studentId').value;
+        const roomNumber = document.getElementById('al_room').value;
+        const academicYear = document.getElementById('al_year').value;
+        const semester   = document.getElementById('al_sem').value;
+        if (!studentId || !roomNumber || !academicYear) { toast('All fields required', 'error'); return; }
+        try {
+            await apiPost('/api/allocations', { studentId, roomNumber: parseInt(roomNumber), academicYear, semester });
+            toast('Room allocated successfully!');
+            closeModal('allocModal');
+            loadAllocations();
+        } catch (e) { toast(e.message || 'Allocation failed', 'error'); }
+    }
+
+    async function vacateRoom() {
+        const studentId = document.getElementById('vac_studentId').value;
+        if (!studentId) { toast('Enter student ID', 'error'); return; }
+        if (!confirm(`Vacate room for student ID ${studentId}?`)) return;
+        try {
+            await apiPut(`/api/allocations/vacate/${studentId}`, {});
+            toast('Room vacated successfully!');
+            closeModal('vacateModal');
+            loadAllocations();
+        } catch (e) { toast(e.message || 'No active allocation found', 'error'); }
+    }
+
+    async function loadHistory() {
+        const id = document.getElementById('histStudentId').value;
+        if (!id) { toast('Enter student ID', 'error'); return; }
+        try {
+            const hist = await apiGet(`/api/allocations/student/${id}`);
+            if (!hist.length) {
+                document.getElementById('histBody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;">No history found.</td></tr>';
+                return;
+            }
+            const statusClass = { Active:'badge-success', Vacated:'badge-secondary', Waiting:'badge-warning' };
+            document.getElementById('histBody').innerHTML = hist.map(a => `
+                <tr>
+                    <td>#${a.allocationId}</td>
+                    <td>${a.roomNumber || '-'}</td>
+                    <td><span class="badge ${statusClass[a.allocationStatus] || 'badge-info'}">${a.allocationStatus}</span></td>
+                    <td>${a.academicYear}</td>
+                    <td>${a.allocationDate}</td>
+                    <td>${a.vacateDate || '-'}</td>
+                </tr>
+            `).join('');
+        } catch (e) { toast(e.message || 'No history found', 'error'); }
+    }
+
+    loadAllocations();
+</script>
+</body>
+</html>
